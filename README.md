@@ -50,3 +50,9 @@ npm start   # node app.js
 - `/admin/verify.html` … 受付QRリーダー
 
 詳しい操作手順は `system_manual.md` を参照してください。
+
+## Issue 駆動の自動開発
+
+信頼されたメンバーが Issue に `ready` を付けると、ローカルの Codex 自動タスクが1時間ごとに検出し、実装・テスト・独立レビューを経て Draft PR を作成します。ChatGPT の既存利用枠を使い、自動マージは行いません。利用方法と停止・復旧手順は [Software Factory](docs/software-factory.md) を参照してください。
+
+検証コマンド: `npm run check`、`npm test`（本番 DB やメールへの接続は不要）。
