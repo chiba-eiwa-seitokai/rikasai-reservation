@@ -59,7 +59,7 @@ node scripts/software-factory.mjs recover
 
 GitHub ラベルは `ready`、`factory-working`、`factory-pr`、`needs-human` を使います。リポジトリの `allow_auto_merge` は false に維持します。変数 `SOFTWARE_FACTORY_ENABLED=true` で実行を許可します。
 
-Codex 自動タスクは、このローカル checkout から main を fetch し、レビュー済みの main 上の制御スクリプトを実行します。導入 PR が main に入る前には通常運用を開始しません。制御スクリプトの変更も通常の PR でレビューしてください。
+Codex アプリの Scheduled に「梨花祭 Software Factory」という1時間ごとの自動タスクを登録しています。このローカル checkout から main を fetch し、変更のない `.factory-controller/` worktree を main に合わせてから、レビュー済みの制御スクリプトを実行します。導入 PR が main に入る前には通常運用を開始しません。制御スクリプトの変更も通常の PR でレビューしてください。
 
 ```sh
 npm ci --ignore-scripts --no-audit --no-fund
@@ -77,4 +77,6 @@ CI の追加と Factory の制御テストはアプリ本体のセキュリテ�
 - 2026-12-09（JST）: Windows の Codex CLI 0.154.0 と ChatGPT 認証で、実装・チェック・独立レビュー・Draft PR の経路を検証。[Issue #31](https://github.com/chiba-eiwa-seitokai/rikasai-reservation/issues/31) から [Draft PR #32](https://github.com/chiba-eiwa-seitokai/rikasai-reservation/pull/32) を作成し、COMMENT レビュー・`factory-pr`・自動マージ無効を確認しました。
 - 初期テストで発見した CLI オプション指定と Windows サンドボックス設定の互換性問題は修正済み。[Issue #29](https://github.com/chiba-eiwa-seitokai/rikasai-reservation/issues/29) と [#30](https://github.com/chiba-eiwa-seitokai/rikasai-reservation/issues/30) で、異常終了時に `needs-human` へ移り、PR作成と自動再試行を停止することを確認しました。
 - 制御ポリシー・認証・プロセス終了の15件のテストがローカルで成功。子プロセスを伴う処理も時間切れ時に終了することを実測しました。検証中のコード改変、隠されたステージ済み差分、競合した実行、期限切れ判定にも回帰テストを追加しています。
-- 検証用 Issue と PR は導入確認後に閉じ、main へマージしません。
+- 最終制御コードでも [Issue #33](https://github.com/chiba-eiwa-seitokai/rikasai-reservation/issues/33) → [Draft PR #34](https://github.com/chiba-eiwa-seitokai/rikasai-reservation/pull/34) の経路が成功。依存関係の再現、15件の検証、アプリテストのサンドボックス実行、独立レビュー、PR作成を確認しました。
+- [導入 PR #35](https://github.com/chiba-eiwa-seitokai/rikasai-reservation/pull/35) の GitHub Actions CI は成功。制御コード全体の最終独立レビューも approve・指摘なしです。main には管理者にも適用される PR 必須・GitHub Actions の checks 必須・force push/削除禁止を設定しました。
+- 検証用 Issue と PR は閉じています。main へマージしていません。
