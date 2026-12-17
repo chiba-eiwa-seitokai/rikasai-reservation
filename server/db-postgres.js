@@ -331,33 +331,38 @@ let _configCacheAt = 0;
 const CONFIG_TTL = 30 * 1000; // 30秒で他インスタンスへ自然伝播
 
 async function loadConfigCache() {
-    const rows = await Config.findAll({ raw: true });
-    const map = {};
-    rows.forEach(r => { map[r.key] = r.value; });
+    const map = await readConfigs(Object.keys(CONFIG_DEFAULTS));
     _configCache = map;
     _configCacheAt = Date.now();
     return map;
 }
 
-async function getConfig(key) {
-    if (!_configCache || Date.now() - _configCacheAt > CONFIG_TTL) {
-        try {
-            await loadConfigCache();
-        } catch (e) {
-            // DB読込失敗時はデフォルトにフォールバック (既存挙動を維持)
-            console.error('config cache load error:', e.message);
-            return CONFIG_DEFAULTS[key];
-        }
-    }
-    if (_configCache[key] !== undefined && _configCache[key] !== null) {
-        return _configCache[key];
-    }
-    return CONFIG_DEFAULTS[key];
+async function readConfigs(keys) {
+    const rows = await Config.findAll({ where: { key: keys }, raw: true });
+    const saved = Object.fromEntries(rows.map(({ key, value }) => [key, value]));
+    return Object.fromEntries(keys.map(key => [key, saved[key] ?? CONFIG_DEFAULTS[key]]));
 }
 
-async function setConfig(key, value) {
-    await Config.upsert({ key, value: String(value) });
-    if (_configCache) _configCache[key] = String(value); // 書込インスタンスは即時反映
+async function getConfig(key, { fresh = false } = {}) {
+    try {
+        if (fresh) return (await readConfigs([key]))[key];
+        if (!_configCache || Date.now() - _configCacheAt > CONFIG_TTL) {
+            await loadConfigCache();
+        }
+        return _configCache[key];
+    } catch (error) {
+        console.error('config read error:', error.message);
+        return CONFIG_DEFAULTS[key];
+    }
+}
+
+async function setConfigs(values) {
+    const rows = Object.entries(values).map(([key, value]) => ({ key, value: String(value) }));
+    // 1つのSQL文で保存し、複数項目の更新が途中まで残ることを防ぐ。
+    await Config.bulkCreate(rows, { updateOnDuplicate: ['value', 'updatedAt'] });
+    if (_configCache) {
+        for (const { key, value } of rows) _configCache[key] = value;
+    }
 }
 
 module.exports = {
@@ -375,5 +380,6 @@ module.exports = {
     CONFIG_DEFAULTS,
     loadConfigCache,
     getConfig,
-    setConfig
+    readConfigs,
+    setConfigs
 };

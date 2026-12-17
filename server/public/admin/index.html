@@ -4,7 +4,8 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>管理者画面 - 梨花祭2026</title>
+    <title data-festival-page="管理者画面">管理者画面 - 梨花祭</title>
+    <script src="/js/festival-settings.js" defer data-load-festival-name></script>
     <link rel="stylesheet" href="/css/style.css">
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
     <script src="https://cdn.jsdelivr.net/gh/mebjas/html5-qrcode@latest/minified/html5-qrcode.min.js"></script>
@@ -469,7 +470,8 @@
                                 <label class="form-label">開催日 (YYYY-MM-DD、カンマ区切り)</label>
                                 <input class="form-input" type="text" id="set-festival-dates" placeholder="例: 2026-07-17,2026-07-18">
                             </div>
-                            <button class="btn btn-primary" onclick="saveSystemSettings()" style="width:100%;">設定を保存</button>
+                            <p style="font-size:0.85rem; margin-bottom:1rem;">ゲスト案内には、入力した開催日のうち最も遅い日を一般入場日として表示します。</p>
+                            <button id="save-system-settings" class="btn btn-primary" onclick="saveSystemSettings()" style="width:100%;">設定を保存</button>
                         </div>
 
                         <!-- メール設定 -->
@@ -1604,7 +1606,18 @@
             } catch (e) { showNotification('削除に失敗しました。', 'error'); }
         }
 
+        let settingsRequest = 0;
+
+        function displaySystemSettings(settings) {
+            document.getElementById('si-slots-per-student').textContent = settings.guestSlotsPerStudent + ' 枠';
+            document.getElementById('set-system-name').value = settings.systemName;
+            document.getElementById('set-slots-per-student').value = settings.guestSlotsPerStudent;
+            document.getElementById('set-festival-dates').value = settings.festivalDates;
+            applyFestivalName(settings.systemName);
+        }
+
         async function loadSettings() {
+            const request = ++settingsRequest;
             try {
                 const res = await authFetch(`${API_BASE_URL}/api/admin/settings`);
                 if (!res.ok) throw new Error();
@@ -1612,14 +1625,7 @@
                 document.getElementById('si-students').textContent = d.totalStudents + ' 人';
                 document.getElementById('si-slots').textContent = d.totalSlots + ' 件';
                 document.getElementById('si-checkedin').textContent = d.checkedInSlots + ' 件';
-                document.getElementById('si-slots-per-student').textContent = d.guestSlotsPerStudent + ' 枠';
-                // 編集フォームへ現在値を反映
-                const nameEl = document.getElementById('set-system-name');
-                const slotsEl = document.getElementById('set-slots-per-student');
-                const datesEl = document.getElementById('set-festival-dates');
-                if (nameEl) nameEl.value = d.systemName || '';
-                if (slotsEl) slotsEl.value = d.guestSlotsPerStudent;
-                if (datesEl) datesEl.value = d.festivalDates || '';
+                if (request === settingsRequest) displaySystemSettings(d);
             } catch { showNotification('設定の取得に失敗しました。', 'error'); }
 
             try {
@@ -1633,6 +1639,10 @@
         }
 
         async function saveSystemSettings() {
+            const button = document.getElementById('save-system-settings');
+            if (button.disabled) return;
+            button.disabled = true;
+            ++settingsRequest;
             const systemName = document.getElementById('set-system-name').value.trim();
             const guestSlotsPerStudent = document.getElementById('set-slots-per-student').value;
             const festivalDates = document.getElementById('set-festival-dates').value.trim();
@@ -1644,8 +1654,13 @@
                 });
                 const data = await res.json();
                 showNotification(data.message, res.ok ? 'success' : 'error');
-                if (res.ok) loadSettings();
+                if (res.ok) {
+                    ++settingsRequest;
+                    displaySystemSettings(data.settings);
+                    loadAuditLogs(1);
+                }
             } catch { showNotification('設定の保存に失敗しました。', 'error'); }
+            finally { button.disabled = false; }
         }
 
         // === メール設定 ===

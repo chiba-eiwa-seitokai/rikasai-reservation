@@ -56,10 +56,11 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  const isHtml = event.request.mode === 'navigate' || event.request.url.endsWith('.html');
+  const isHtml = event.request.mode === 'navigate' || url.pathname.endsWith('.html');
+  const needsRevalidation = isHtml || url.pathname === '/manifest.json' || url.pathname === '/js/festival-settings.js';
 
-  if (isHtml) {
-    // HTMLはnetwork-first：常にサーバーから取得し、オフライン時だけキャッシュにフォールバック
+  if (needsRevalidation) {
+    // HTMLと開催情報に関わるファイルはネットワーク優先で取得する
     event.respondWith(
       fetch(event.request).then((res) => {
         const clone = res.clone();

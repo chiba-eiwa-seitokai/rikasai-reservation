@@ -98,7 +98,7 @@ app.use('/student', express.static(path.join(__dirname, 'server/public/student')
 app.use(            express.static(path.join(__dirname, 'server/public'),         staticOptions));
 
 // DB initialization (PostgreSQL)
-const { sequelize, User, Student, GuestSlot, Config, AuditLog, Op, decrypt, decryptDeterministic, encrypt, encryptDeterministic, getConfig, setConfig, loadConfigCache } = require('./server/db-postgres');
+const { sequelize, User, Student, GuestSlot, AuditLog, Op, decrypt, decryptDeterministic, encrypt, encryptDeterministic, getConfig, readConfigs, setConfigs, loadConfigCache } = require('./server/db-postgres');
 
 // アップロード (CSVインポート用)。Vercelはファイルシステム書込制限があるため memoryStorage を使う。
 const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 2 * 1024 * 1024 } });
@@ -657,16 +657,28 @@ app.post('/api/admin/guest-slots/:id/uncheck-in', authenticateToken, authorizeRo
     } catch (error) { next(error); }
 });
 
+const festivalSettingKeys = ['systemName', 'festivalDates'];
+
+app.get('/api/festival-settings', async (req, res, next) => {
+    res.set('Cache-Control', 'no-store');
+    try {
+        res.json(await readConfigs(festivalSettingKeys));
+    } catch (error) { next(error); }
+});
+
 // システム設定取得
 app.get('/api/admin/settings', authenticateToken, authorizeRole(['admin']), async (req, res, next) => {
+    res.set('Cache-Control', 'no-store');
     try {
-        const totalStudents = await Student.count();
-        const totalSlots = await GuestSlot.count();
-        const checkedInSlots = await GuestSlot.count({ where: { used: true } });
+        const [settings, totalStudents, totalSlots, checkedInSlots] = await Promise.all([
+            readConfigs([...festivalSettingKeys, 'guestSlotsPerStudent']),
+            Student.count(),
+            GuestSlot.count(),
+            GuestSlot.count({ where: { used: true } })
+        ]);
         res.json({
-            guestSlotsPerStudent: parseInt(await getConfig('guestSlotsPerStudent'), 10),
-            systemName: await getConfig('systemName'),
-            festivalDates: await getConfig('festivalDates'),
+            ...settings,
+            guestSlotsPerStudent: parseInt(settings.guestSlotsPerStudent, 10),
             totalStudents,
             totalSlots,
             checkedInSlots
@@ -678,43 +690,45 @@ app.get('/api/admin/settings', authenticateToken, authorizeRole(['admin']), asyn
 app.put('/api/admin/settings', authenticateToken, authorizeRole(['admin']), async (req, res, next) => {
     try {
         const { systemName, guestSlotsPerStudent, festivalDates } = req.body;
-        const changes = [];
+        const settings = {};
 
         if (systemName !== undefined) {
-            const name = String(systemName).trim();
+            const name = typeof systemName === 'string' ? systemName.trim() : '';
             if (!name || name.length > 100) {
                 return res.status(400).json({ message: 'システム名は1〜100文字で入力してください。' });
             }
-            await setConfig('systemName', name);
-            changes.push(`systemName=${name}`);
+            settings.systemName = name;
         }
 
         if (guestSlotsPerStudent !== undefined) {
-            const slots = parseInt(guestSlotsPerStudent, 10);
-            if (!Number.isInteger(slots) || slots < 1 || slots > 50) {
+            const slots = Number(guestSlotsPerStudent);
+            if (!['number', 'string'].includes(typeof guestSlotsPerStudent) || !Number.isInteger(slots) || slots < 1 || slots > 50) {
                 return res.status(400).json({ message: '生徒あたり招待枠数は1〜50の整数で入力してください。' });
             }
-            await setConfig('guestSlotsPerStudent', slots);
-            changes.push(`guestSlotsPerStudent=${slots}`);
+            settings.guestSlotsPerStudent = slots;
         }
 
         if (festivalDates !== undefined) {
-            const raw = String(festivalDates).trim();
-            const dates = raw.split(',').map(d => d.trim()).filter(Boolean);
-            if (dates.length === 0 || !dates.every(d => /^\d{4}-\d{2}-\d{2}$/.test(d))) {
-                return res.status(400).json({ message: '開催日は YYYY-MM-DD 形式のカンマ区切りで入力してください。' });
+            const dates = typeof festivalDates === 'string' ? festivalDates.split(',').map(date => date.trim()) : [];
+            const valid = dates.length > 0 && dates.every(date => {
+                if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return false;
+                const parsed = new Date(date);
+                return Number.isFinite(parsed.getTime()) && parsed.toISOString().slice(0, 10) === date;
+            });
+            if (!valid) {
+                return res.status(400).json({ message: '開催日は実在する日付を YYYY-MM-DD 形式のカンマ区切りで入力してください。' });
             }
-            const normalized = dates.join(',');
-            await setConfig('festivalDates', normalized);
-            changes.push(`festivalDates=${normalized}`);
+            settings.festivalDates = [...new Set(dates)].sort().join(',');
         }
 
-        if (changes.length === 0) {
+        const entries = Object.entries(settings);
+        if (entries.length === 0) {
             return res.status(400).json({ message: '変更内容がありません。' });
         }
 
-        await logAudit(req, 'settings.update', changes.join(' / '));
-        res.json({ message: 'システム設定を更新しました。' });
+        await setConfigs(settings);
+        await logAudit(req, 'settings.update', entries.map(([key, value]) => `${key}=${value}`).join(' / '));
+        res.json({ message: 'システム設定を更新しました。', settings });
     } catch (error) { next(error); }
 });
 
@@ -942,7 +956,7 @@ app.post('/api/admin/email/test', authenticateToken, authorizeRole(['admin']), a
         if (!to || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(String(to).trim())) {
             return res.status(400).json({ message: '有効な宛先メールアドレスを入力してください。' });
         }
-        const systemName = await getConfig('systemName');
+        const systemName = await getConfig('systemName', { fresh: true });
         await sendEmailWithFailover({
             to: String(to).trim(),
             subject: `[${systemName}] テストメール`,
@@ -1082,7 +1096,7 @@ app.post('/api/student/login-otp', otpLimiter, [
         } else {
             const mailOptions = {
                 to: normalizedEmail,
-                subject: '梨花祭2026 ログイン認証コード',
+                subject: `${await getConfig('systemName', { fresh: true })} ログイン認証コード`,
                 html: `
                     <p>${escapeHtml(student.name)} さん</p>
                     <p>以下の認証コードを入力してください。</p>
@@ -1148,7 +1162,7 @@ app.post('/api/student/request-otp', otpLimiter, [
             // メール送信
             const mailOptions = {
                 to: normalizedEmail,
-                subject: '梨花祭2026 生徒認証コード',
+                subject: `${await getConfig('systemName', { fresh: true })} 生徒認証コード`,
                 html: `
                     <p>${escapeHtml(name.trim())} さん</p>
                     <p>以下の認証コードを入力してください。</p>
@@ -1375,7 +1389,7 @@ app.put('/api/student/guest-slots/:id', authenticateStudent, async (req, res, ne
         }
 
         // 当日判定 (DB設定→環境変数→デフォルトでカンマ区切りの日付指定を対応)
-        const festivalDatesStr = await getConfig('festivalDates');
+        const festivalDatesStr = await getConfig('festivalDates', { fresh: true });
         const festivalDates = festivalDatesStr.split(',').map(d => d.trim());
         
         // 日本時間での今日の日付を取得(YYYY-MM-DD形式にするためフォーマット調整)
@@ -1511,6 +1525,7 @@ app.post('/api/student/claim-slot', authenticateStudent, [
 
 // トークン検証 → QRデータ返却（ゲスト側の入力なし）
 app.get('/api/guest-entry/:token', async (req, res, next) => {
+    res.set('Cache-Control', 'no-store');
     try {
         const { token } = req.params;
 
@@ -1531,10 +1546,17 @@ app.get('/api/guest-entry/:token', async (req, res, next) => {
         // QRデータ生成
         const baseUrl = process.env.FRONTEND_URL || `http://localhost:${port}`;
         const qrPayload = `${baseUrl}/guest/verify?token=${token}`;
-        const qrCodeDataURL = await generateQRCodeDataURL(qrPayload);
+        const [qrCodeDataURL, festivalSettings] = await Promise.all([
+            generateQRCodeDataURL(qrPayload),
+            readConfigs(festivalSettingKeys).catch(error => {
+                console.error('festival settings read error:', error.message);
+                return null;
+            })
+        ]);
 
         res.json({
             valid: true,
+            festivalSettings,
             guest_name: slot.guest_name,
             student_name: slot.student_name,
             qr_code: qrCodeDataURL,
@@ -1668,7 +1690,8 @@ app.get('/api/admin/student-distribution-data', authenticateToken, authorizeRole
             });
         });
 
-        res.json({ groups: grouped, baseUrl: process.env.FRONTEND_URL || `http://localhost:${port}` });
+        const systemName = await getConfig('systemName', { fresh: true });
+        res.json({ groups: grouped, systemName, baseUrl: process.env.FRONTEND_URL || `http://localhost:${port}` });
     } catch (error) {
         next(error);
     }
