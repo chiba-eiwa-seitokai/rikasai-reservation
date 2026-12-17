@@ -5,7 +5,7 @@
     <meta charset="UTF-8">
     <!-- System designed and developed by 越川颯人 (千葉英和高校生徒会) -->
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>梨花祭2026 入場QR</title>
+    <title data-festival-page="入場QR">入場QR - 梨花祭</title>
     <link rel="stylesheet" href="/css/style.css">
     <link rel="manifest" href="/manifest.json">
     <style>
@@ -36,7 +36,6 @@
     </style>
     <script>
         // ===
-        console.log('%c梨花祭2026 入場管理システム', 'font-size:16px;font-weight:bold;color:#c0392b;');
         console.log('%c Designed & Developed by 越川颯人 / 千葉英和高校生徒会 (2026)', 'color:#555;');
         // ===
         if ('serviceWorker' in navigator) {
@@ -54,7 +53,7 @@
 <body class="landing-page">
 
     <div class="glass-card slide-up" style="text-align: center;">
-        <h1 class="title">梨花祭2026</h1>
+        <h1 class="title" data-festival-name>梨花祭</h1>
 
         <!-- トークンなし -->
         <div id="state-no-token" style="display: none;">
@@ -99,7 +98,7 @@
                 <button class="btn btn-primary" onclick="downloadTicketImage()" style="width: 100%; padding: 12px; font-weight: bold;">📥 チケット画像を端末に保存</button>
             </div>
             <div style="margin-top: 1.5rem; background: var(--color-bg); border-radius: var(--radius-md); padding: 1rem; text-align: left;">
-                <p style="font-weight: 700; color: var(--color-text); margin: 0 0 0.5rem;">7月18日（土）</p>
+                <p id="guest-admission-date" style="font-weight: 700; color: var(--color-text); margin: 0 0 0.5rem;">一般入場日：取得できませんでした</p>
                 <p style="font-size: var(--font-size-sm); color: var(--color-text); margin: 0 0 0.75rem;">
                     09:30～14:00（入場13:30まで）<br>
                     　事前予約：要<br>
@@ -129,6 +128,7 @@
         <p>タップして閉じる</p>
     </div>
 
+    <script src="/js/festival-settings.js"></script>
     <script>
         (async function () {
             const params = new URLSearchParams(window.location.search);
@@ -172,6 +172,13 @@
                     return;
                 }
 
+                const festivalSettings = data.festivalSettings;
+                const festivalDates = formatFestivalDates(festivalSettings?.festivalDates);
+                applyFestivalName(festivalSettings?.systemName);
+                if (festivalDates.length) {
+                    document.getElementById('guest-admission-date').textContent = festivalDates.at(-1);
+                }
+
                 // QR表示
                 document.getElementById('guest-greeting').textContent = `${data.guest_name} さんの入場券`;
                 document.getElementById('qr-image').src = data.qr_code;
@@ -179,7 +186,9 @@
                 // グローバルにデータを保持（画像生成用）
                 window.ticketData = {
                     guestName: data.guest_name,
-                    qrCode: data.qr_code
+                    qrCode: data.qr_code,
+                    systemName: festivalSettings?.systemName || '梨花祭',
+                    festivalDates
                 };
 
                 show('qr');
@@ -246,7 +255,7 @@
                 // テキスト
                 ctx.textAlign = 'center';
                 ctx.fillStyle = '#1e1b4b'; ctx.font = 'bold 54px sans-serif';
-                ctx.fillText('梨花祭 2026', 400, cardY + 110);
+                ctx.fillText(window.ticketData.systemName, 400, cardY + 110, cardWidth - 40);
                 
                 ctx.fillStyle = '#6366f1'; ctx.font = 'bold 28px sans-serif';
                 ctx.fillText('SPECIAL GUEST TICKET', 400, cardY + 165);
@@ -270,7 +279,9 @@
                 ctx.fillStyle = '#4b5563'; ctx.font = 'bold 26px sans-serif';
                 ctx.fillText('当日はこのQRコードをご提示ください', 400, cardY + 740);
                 ctx.font = '24px sans-serif';
-                ctx.fillText('開催日: 2026年7月17日（金）・18日（土）9:00〜14:00', 400, cardY + 810);
+                const dates = window.ticketData.festivalDates;
+                const schedule = dates.length ? `開催日: ${dates.join('・')} 9:00〜14:00` : '開催日: 公式案内をご確認ください';
+                ctx.fillText(schedule, 400, cardY + 810, cardWidth - 40);
                 ctx.fillText('場所: 千葉英和高等学校', 400, cardY + 860);
 
                 // ダウンロード実行

@@ -1,7 +1,7 @@
 {
-  "name": "梨花祭 2026 入場管理",
+  "name": "梨花祭 入場管理",
   "short_name": "梨花祭チケット",
-  "description": "梨花祭 2026 の招待状・入場管理システム",
+  "description": "梨花祭の招待状・入場管理システム",
   "start_url": "/student/index.html",
   "display": "standalone",
   "background_color": "#ffffff",

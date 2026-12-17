@@ -5,14 +5,14 @@
     <meta charset="UTF-8">
     <!-- System designed and developed by 越川颯人 (千葉英和高校生徒会) -->
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>梨花祭2026 生徒ダッシュボード</title>
+    <title data-festival-page="生徒ダッシュボード">生徒ダッシュボード - 梨花祭</title>
+    <script src="/js/festival-settings.js" defer data-load-festival-name></script>
     <link rel="stylesheet" href="/css/style.css">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
     <link rel="manifest" href="/manifest.json">
     <script>
         // ===
-        console.log('%c梨花祭2026 入場管理システム', 'font-size:16px;font-weight:bold;color:#c0392b;');
         console.log('%c Designed & Developed by 越川颯人 / 千葉英和高校生徒会 (2026)', 'color:#555;');
         // ===
         if ('serviceWorker' in navigator) {
@@ -216,7 +216,7 @@
 
         <!-- ===== ログイン画面 ===== -->
         <div id="page-login">
-            <h1 class="title">梨花祭2026</h1>
+            <h1 class="title" data-festival-name>梨花祭</h1>
             <p class="subtitle">生徒ダッシュボード</p>
 
             <!-- タブ切り替え -->
@@ -307,7 +307,7 @@
             <div
                 style="display:flex; align-items:flex-start; justify-content:space-between; margin-bottom:1.25rem; gap: 1rem;">
                 <div style="flex: 1; word-wrap: break-word;">
-                    <h1 class="title" style="font-size: 1.4rem; margin:0; text-align: left;">梨花祭2026</h1>
+                    <h1 class="title" data-festival-name style="font-size: 1.4rem; margin:0; text-align: left;">梨花祭</h1>
                     <p id="dash-name"
                         style="color: var(--color-text-sub); margin:0; font-size:0.9rem; line-height: 1.4;"></p>
                 </div>
