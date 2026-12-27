@@ -455,6 +455,7 @@
 
         // ===== ログイン（メールのみ）=====
         async function sendLoginOtp() {
+            window.StudentGuide?.stop();
             const email = document.getElementById('login-email').value.trim();
             const errEl = document.getElementById('login-error');
             errEl.style.display = 'none';

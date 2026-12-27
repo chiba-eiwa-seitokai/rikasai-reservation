@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
+import { readFileSync } from 'node:fs';
+import { runInNewContext } from 'node:vm';
 const require = createRequire(import.meta.url);
 const { selectStep } = require('../server/public/js/student-guide.js');
 const { evaluate } = require('../server/public/js/preparation-guide.js');
@@ -15,6 +17,28 @@ test('guide follows visible panels without advancing during requests', () => {
     assert.equal(selectStep('dashboard', 2, false, true), 'invite');
     assert.equal(selectStep('dashboard', 2, true, true), 'share');
     assert.equal(selectStep('dashboard', 2, false, false), 'limit');
+});
+
+test('default login form stops onboarding before requesting OTP', async () => {
+    const html = readFileSync(new URL('../server/public/student/index.html', import.meta.url), 'utf8');
+    const login = html.slice(html.indexOf('async function sendLoginOtp()'), html.indexOf('async function sendRegisterOtp()'));
+    const events = [];
+    const elements = { 'login-email': { value: 'example@example.invalid' }, 'login-error': { style: {} }, 'otp-email-display': {} };
+    const context = {
+        window: { StudentGuide: { stop: () => events.push('stop') } },
+        document: { getElementById: id => elements[id] },
+        isValidSchoolEmail: () => true,
+        setLoading: on => events.push(on ? 'loading' : 'loaded'),
+        fetch: async (url, options) => {
+            assert.equal(url, '/api/student/login-otp');
+            assert.equal(options.method, 'POST');
+            events.push('request');
+            return { ok: true, json: async () => ({ success: true }) };
+        },
+        studentEmail: '', showOtpStep: () => events.push('otp')
+    };
+    await runInNewContext(`${login}\nsendLoginOtp()`, context);
+    assert.deepEqual(events, ['stop', 'loading', 'request', 'loaded', 'otp']);
 });
 
 test('annual preparation validates dates, year, name and slots', () => {
