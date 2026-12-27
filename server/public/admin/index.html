@@ -6,6 +6,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title data-festival-page="管理者画面">管理者画面 - 梨花祭</title>
     <script src="/js/festival-settings.js" defer data-load-festival-name></script>
+    <script src="/js/preparation-guide.js" defer></script>
     <link rel="stylesheet" href="/css/style.css">
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
     <script src="https://cdn.jsdelivr.net/gh/mebjas/html5-qrcode@latest/minified/html5-qrcode.min.js"></script>
@@ -145,7 +146,7 @@
                         <a class="tab-link">👨‍🏫 生徒管理</a>
                     </li>
                     <li class="tab-item" data-target="tab-settings">
-                        <a class="tab-link">⚙️ 設定</a>
+                        <a class="tab-link">⚙️ 開催準備・設定</a>
                     </li>
                     <li class="tab-item" data-target="tab-report">
                         <a class="tab-link">📊 レポート</a>
@@ -371,7 +372,25 @@
 
                 <!-- システム設定タブ -->
                 <div id="tab-settings" class="tab-content is-hidden">
-                    <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(340px,1fr)); gap:1.5rem;">
+                    <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(min(100%,340px),1fr)); gap:1.5rem;">
+
+                        <section class="glass-card" style="grid-column:1/-1; order:-2;">
+                            <h2 class="section-title">開催準備チェックリスト</h2>
+                            <p id="prep-status" role="status" style="font-weight:700;">未取得</p>
+                            <p id="prep-summary" style="margin:.45rem 0;"></p>
+                            <ul id="prep-warnings" style="color:var(--color-danger); margin:.5rem 0 .75rem 1.25rem;" aria-live="polite"></ul>
+                            <ol style="display:grid; gap:.75rem; margin:1rem 0 0 1.25rem;">
+                                <li>名称・開催日・既定招待枠を確認して保存。
+                                    <button class="btn" type="button" data-prep-target="set-system-name">設定を編集</button></li>
+                                <li>認証・招待メールの送信元を確認。<span id="prep-mail" role="status">未確認</span>
+                                    <button class="btn" type="button" data-prep-target="email-test-to">メール設定へ</button></li>
+                                <li><label><input type="checkbox"> テスト用アカウントでメール受信・認証・招待リンクを確認した</label></li>
+                                <li><label><input type="checkbox"> 受付端末でQR読み取りと重複入場防止を確認した</label>
+                                    <button class="btn" type="button" id="prep-open-qr">QR受付画面へ</button></li>
+                                <li><label><input type="checkbox"> 教職員と公開日・当日の運用を確認した</label></li>
+                            </ol>
+                            <p style="font-size:.85rem; margin-top:1rem; color:var(--text-secondary);">チェックはこの画面での手動確認用です。保存・公開の判定には使われず、ページを再読み込みすると解除されます。年度更新で過去のデータは削除されません。</p>
+                        </section>
 
                         <!-- 現在の設定 -->
                         <div class="glass-card">
@@ -456,15 +475,16 @@
                         </div>
 
                         <!-- システム設定編集 -->
-                        <div class="glass-card">
+                        <div class="glass-card" style="order:-1;">
                             <h2 class="section-title">🛠️ システム設定の編集</h2>
                             <div class="form-group">
                                 <label class="form-label">システム名</label>
                                 <input class="form-input" type="text" id="set-system-name" placeholder="例: 梨花祭2026">
                             </div>
                             <div class="form-group">
-                                <label class="form-label">生徒あたり招待枠数 (1〜50)</label>
+                                <label class="form-label">生徒あたり既定招待枠数 (1〜50)</label>
                                 <input class="form-input" type="number" id="set-slots-per-student" min="1" max="50" placeholder="例: 3">
+                                <p style="font-size:.85rem; margin-top:.4rem;">既定上限の変更です。既存の招待データや、生徒ごとの個別上限は一括で上書きしません。</p>
                             </div>
                             <div class="form-group">
                                 <label class="form-label">開催日 (YYYY-MM-DD、カンマ区切り)</label>
@@ -1614,10 +1634,12 @@
             document.getElementById('set-slots-per-student').value = settings.guestSlotsPerStudent;
             document.getElementById('set-festival-dates').value = settings.festivalDates;
             applyFestivalName(settings.systemName);
+            window.PreparationGuide?.saved(settings);
         }
 
         async function loadSettings() {
             const request = ++settingsRequest;
+            window.PreparationGuide?.loading();
             try {
                 const res = await authFetch(`${API_BASE_URL}/api/admin/settings`);
                 if (!res.ok) throw new Error();
@@ -1626,7 +1648,7 @@
                 document.getElementById('si-slots').textContent = d.totalSlots + ' 件';
                 document.getElementById('si-checkedin').textContent = d.checkedInSlots + ' 件';
                 if (request === settingsRequest) displaySystemSettings(d);
-            } catch { showNotification('設定の取得に失敗しました。', 'error'); }
+            } catch { if (request === settingsRequest) window.PreparationGuide?.failed(); showNotification('設定の取得に失敗しました。', 'error'); }
 
             try {
                 const payload = parseJwt(localStorage.getItem(TOKEN_KEY));
@@ -1646,6 +1668,7 @@
             const systemName = document.getElementById('set-system-name').value.trim();
             const guestSlotsPerStudent = document.getElementById('set-slots-per-student').value;
             const festivalDates = document.getElementById('set-festival-dates').value.trim();
+            window.PreparationGuide?.saving();
             try {
                 const res = await authFetch(`${API_BASE_URL}/api/admin/settings`, {
                     method: 'PUT',
@@ -1658,8 +1681,8 @@
                     ++settingsRequest;
                     displaySystemSettings(data.settings);
                     loadAuditLogs(1);
-                }
-            } catch { showNotification('設定の保存に失敗しました。', 'error'); }
+                } else { window.PreparationGuide?.saveFailed(); }
+            } catch { window.PreparationGuide?.saveFailed(); showNotification('設定の保存に失敗しました。', 'error'); }
             finally { button.disabled = false; }
         }
 
@@ -1671,10 +1694,11 @@
                 const res = await authFetch(`${API_BASE_URL}/api/admin/email/status`);
                 if (!res.ok) throw new Error();
                 const { accounts } = await res.json();
+                window.PreparationGuide?.emailConfigured(accounts.some(a => a.configured && a.active));
                 el.innerHTML = accounts.map(a =>
                     `<div>${a.configured ? '✅' : '⚪'} <strong>${a.key}</strong>: ${a.user || '(未設定)'} ${a.configured ? (a.active ? '<span style="color:var(--success);">有効</span>' : '<span style="color:var(--color-danger);">停止中</span>') : ''}</div>`
                 ).join('') || '送信元アカウントが設定されていません。';
-            } catch { el.textContent = 'メール設定の取得に失敗しました。'; }
+            } catch { window.PreparationGuide?.emailFailed(); el.textContent = 'メール設定の取得に失敗しました。'; }
         }
 
         async function sendTestEmail() {
@@ -1688,6 +1712,7 @@
                 });
                 const data = await res.json();
                 showNotification(data.message, res.ok ? 'success' : 'error');
+                if (res.ok) window.PreparationGuide?.emailSent();
             } catch { showNotification('テストメールの送信に失敗しました。', 'error'); }
         }
 
@@ -2811,3 +2836,4 @@
 </body>
 
 </html>
+
