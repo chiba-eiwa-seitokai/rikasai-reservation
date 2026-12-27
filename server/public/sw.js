@@ -1,4 +1,4 @@
-const CACHE_NAME = 'rikasai-v4';
+const CACHE_NAME = 'rikasai-v5';
 const ASSETS_TO_CACHE = [
   '/',
   '/student/index.html',
@@ -57,7 +57,7 @@ self.addEventListener('fetch', (event) => {
   }
 
   const isHtml = event.request.mode === 'navigate' || url.pathname.endsWith('.html');
-  const needsRevalidation = isHtml || url.pathname === '/manifest.json' || url.pathname === '/js/festival-settings.js' || url.pathname === '/js/student-guide.js' || url.pathname === '/js/preparation-guide.js' || url.pathname === '/student/guide.css';
+  const needsRevalidation = isHtml || url.pathname === '/manifest.json' || url.pathname === '/js/festival-settings.js' || url.pathname === '/js/student-guide.js' || url.pathname === '/js/preparation-guide.js' || url.pathname === '/js/operations.js' || url.pathname === '/student/guide.css';
 
   if (needsRevalidation) {
     // HTMLと開催情報に関わるファイルはネットワーク優先で取得する

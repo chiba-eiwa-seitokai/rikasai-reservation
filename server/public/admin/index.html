@@ -7,6 +7,7 @@
     <title data-festival-page="管理者画面">管理者画面 - 梨花祭</title>
     <script src="/js/festival-settings.js" defer data-load-festival-name></script>
     <script src="/js/preparation-guide.js" defer></script>
+    <script src="/js/operations.js" defer></script>
     <link rel="stylesheet" href="/css/style.css">
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
     <script src="https://cdn.jsdelivr.net/gh/mebjas/html5-qrcode@latest/minified/html5-qrcode.min.js"></script>
@@ -151,6 +152,9 @@
                     <li class="tab-item" data-target="tab-report">
                         <a class="tab-link">📊 レポート</a>
                     </li>
+                    <li class="tab-item" data-target="tab-operations">
+                        <a class="tab-link">運用監視 <span id="ops-nav-alert" role="status" style="font-size:.8rem; color:var(--color-danger);"></span></a>
+                    </li>
                     <li class="tab-item" data-target="tab-manual">
                         <a class="tab-link">📚 マニュアル</a>
                     </li>
@@ -228,6 +232,12 @@
                         <!-- 左：QRスキャナー -->
                         <div class="glass-card">
                             <h2 class="section-title">📷 QRコード読み取り</h2>
+                            <div class="form-group" style="margin-bottom:1rem;">
+                                <label class="form-label" for="ops-station-select">受付端末番号（運用監視用・任意）</label>
+                                <select class="form-select" id="ops-station-select"><option value="">未設定</option></select>
+                                <p style="font-size:.8rem; margin-top:.3rem;">同じ番号を別端末で使わないでください。この画面が表示されている間に通信状況を記録します。</p>
+                                <p id="ops-heartbeat-status" role="status" style="font-size:.85rem;">未設定（監視しません）</p>
+                            </div>
                             <div class="qr-reader-container">
                                 <div class="form-group">
                                     <label class="form-label">読み取り方法</label>
@@ -582,6 +592,33 @@
                                 <button class="btn btn-outline" onclick="loadAuditLogs(auditPage + 1)" id="audit-next">次へ →</button>
                             </div>
                         </div>
+                    </div>
+                </div>
+
+                <div id="tab-operations" class="tab-content is-hidden">
+                    <div class="glass-card" style="margin-bottom:1rem;">
+                        <h2 class="section-title">梨花祭 オペレーションセンター</h2>
+                        <p id="ops-updated" role="status" style="margin-bottom:.75rem;">監視情報を読み込み中…</p>
+                        <button type="button" class="btn btn-primary" id="ops-refresh">最新情報を取得</button>
+                        <div class="dashboard-grid" style="margin-top:1rem;">
+                            <div class="metric-card"><div class="metric-value" id="ops-today">—</div><div class="metric-label">今日の入場済み人数</div></div>
+                            <div class="metric-card"><div class="metric-value" id="ops-last15">—</div><div class="metric-label">直近15分の入場人数</div></div>
+                            <div class="metric-card"><div class="metric-value" id="ops-online">—</div><div class="metric-label">通信中の受付端末</div></div>
+                        </div>
+                        <p style="font-size:.85rem;">入場記録から算出しています。退場人数・待機列・校内滞在人数は計測していません。</p>
+                    </div>
+                    <div class="glass-card" style="margin-bottom:1rem;">
+                        <h2 class="section-title">受付端末の稼働状況</h2>
+                        <p style="font-size:.85rem; margin-bottom:.5rem;">QR受付で端末番号を指定すると30秒ごとに通信確認します。90秒を超えると通信途絶または終了として表示します。カメラの正常性は判定しません。</p>
+                        <div style="overflow-x:auto;"><table class="data-table"><thead><tr><th>端末</th><th>状態</th><th>モード</th><th>最終通信</th></tr></thead><tbody id="ops-stations"></tbody></table></div>
+                    </div>
+                    <div class="glass-card" style="margin-bottom:1rem;">
+                        <h2 class="section-title">障害・セキュリティ警告</h2>
+                        <p id="ops-mail-status" role="status" style="margin-bottom:.5rem;">外部通知先を確認中…</p>
+                        <p style="font-size:.85rem; margin-bottom:.5rem;">5分単位の検知件数です。警告は調査のきっかけであり、不正アクセスを確定するものではありません。</p>
+                        <div style="overflow-x:auto;"><table class="data-table"><thead><tr><th>検知項目</th><th>件数</th><th>警告基準</th><th>判定</th></tr></thead><tbody id="ops-signals"></tbody></table></div>
+                        <h3 style="margin:1rem 0 .5rem;">直近の警告履歴</h3>
+                        <div style="overflow-x:auto;"><table class="data-table"><thead><tr><th>日時</th><th>検知内容</th><th>件数</th></tr></thead><tbody id="ops-history"></tbody></table></div>
                     </div>
                 </div>
 
@@ -1162,6 +1199,7 @@
                 item.classList.remove("is-active");
             });
             document.querySelector(`.tab-item[data-target="${tabId}"]`).classList.add("is-active");
+            window.OperationsUI?.tabChanged(tabId);
 
             // QRコードタブに切り替わったらスキャナーを初期化
             if (tabId === "tab-qr") {
