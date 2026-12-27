@@ -98,7 +98,9 @@ app.use('/student', express.static(path.join(__dirname, 'server/public/student')
 app.use(            express.static(path.join(__dirname, 'server/public'),         staticOptions));
 
 // DB initialization (PostgreSQL)
-const { sequelize, User, Student, GuestSlot, AuditLog, Op, decrypt, decryptDeterministic, encrypt, encryptDeterministic, getConfig, readConfigs, setConfigs, loadConfigCache } = require('./server/db-postgres');
+const { sequelize, User, Student, GuestSlot, Config, AuditLog, Op, decrypt, decryptDeterministic, encrypt, encryptDeterministic, getConfig, readConfigs, setConfigs, loadConfigCache } = require('./server/db-postgres');
+const { createOperations } = require('./server/operations');
+const operations = createOperations({ Config, AuditLog, GuestSlot, sequelize, Op, webhook: process.env.OPS_DISCORD_WEBHOOK_URL });
 
 // アップロード (CSVインポート用)。Vercelはファイルシステム書込制限があるため memoryStorage を使う。
 const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 2 * 1024 * 1024 } });
@@ -160,6 +162,8 @@ const authorizeRole = (roles) => {
         next();
     };
 };
+
+operations.register(app, authenticateToken, authorizeRole);
 
 // 監査ログ記録ヘルパー。失敗しても本処理を止めない (best-effort)。
 // detail には個人情報を入れない (ID・件数・設定値など非個人情報のみ)。
@@ -244,6 +248,11 @@ function isPersistentError(error) {
 }
 
 async function sendEmailWithFailover(mailOptions, initialAccountKey = accountKeys[currentAccountIndex]) {
+    try { return await sendEmailWithFailoverInternal(mailOptions, initialAccountKey); }
+    catch (error) { await operations.signal('mail_failure'); throw error; }
+}
+
+async function sendEmailWithFailoverInternal(mailOptions, initialAccountKey) {
     let currentAccountKey = initialAccountKey;
     let attempts = 0;
     const maxAttempts = accountKeys.length;
@@ -307,6 +316,7 @@ app.post('/api/login', loginLimiter, async (req, res, next) => {
             await logAudit({ user: { username: user.username, role: user.role }, ip: req.ip }, 'login', `role=${user.role}`);
             res.json({ success: true, token });
         } else {
+            await operations.signal('admin_login_failure');
             res.status(401).json({ success: false, message: '無効な資格情報' });
         }
     } catch (error) {
@@ -445,6 +455,7 @@ app.post('/api/verify', authenticateToken, async (req, res, next) => {
         );
 
         if (affectedCount === 0) {
+            await operations.signal('duplicate_scan');
             return res.json({
                 message: '既に入場済みです。',
                 slot: {
@@ -1217,6 +1228,7 @@ app.post('/api/student/verify-otp', loginLimiter, [
         const isValid = effectiveOtp ? (otp.trim() === effectiveOtp) : (student && student.otp === otp.trim());
 
         if (!student || !isValid) {
+            await operations.signal('otp_failure');
             return res.status(401).json({ message: '認証コードが正しくありません。' });
         }
 
@@ -1698,11 +1710,12 @@ app.get('/api/admin/student-distribution-data', authenticateToken, authorizeRole
 });
 
 // 共通エラーハンドリングミドルウェア (すべてのルート定義の後に配置)
-app.use((err, req, res, next) => {
+app.use(async (err, req, res, next) => {
     console.error(`[${new Date().toISOString()}] Unhandled Error:`, err.stack || err.message);
     if (res.headersSent) {
         return next(err);
     }
+    if (!req.path.startsWith('/api/ops/') && req.path !== '/api/admin/operations') await operations.signal('server_error');
     res.status(500).json({ message: 'サーバー内部エラーが発生しました。' });
 });
 
@@ -1715,3 +1728,4 @@ if (require.main === module) {
 
 // Vercel等のサーバーレス環境用にアプリをエクスポート
 module.exports = app;
+
