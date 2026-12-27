@@ -1,0 +1,8 @@
+.student-guide-target { outline: 3px solid #2563eb !important; outline-offset: 3px; }
+.student-guide-bubble { position: relative; margin: .65rem 0 1rem; padding: .85rem 1rem; border: 1px solid #93c5fd; border-radius: 12px; background: #eff6ff; color: #172554; text-align: left; font-size: .9rem; box-shadow: 0 5px 18px #1e40af18; }
+.student-guide-bubble::before { content: ''; position: absolute; top: -7px; left: 24px; width: 12px; height: 12px; transform: rotate(45deg); background: #eff6ff; border-left: 1px solid #93c5fd; border-top: 1px solid #93c5fd; }
+.student-guide-bubble p { margin: .35rem 0 .6rem; line-height: 1.55; }
+.student-guide-actions { display: flex; gap: .5rem; flex-wrap: wrap; justify-content: flex-end; }
+.student-guide-actions button, [data-open-student-guide] { font: inherit; padding: .5rem .75rem; color: #1e40af; background: white; border: 1px solid #93c5fd; border-radius: 8px; cursor: pointer; min-height: 44px; }
+.student-guide-actions button + button { color: white; background: #1d4ed8; }
+[data-open-student-guide] { margin-bottom: .75rem; font-size: .85rem; }

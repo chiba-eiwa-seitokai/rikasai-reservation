@@ -7,6 +7,8 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title data-festival-page="生徒ダッシュボード">生徒ダッシュボード - 梨花祭</title>
     <script src="/js/festival-settings.js" defer data-load-festival-name></script>
+    <script src="/js/student-guide.js" defer></script>
+    <link rel="stylesheet" href="/student/guide.css">
     <link rel="stylesheet" href="/css/style.css">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -220,7 +222,8 @@
             <p class="subtitle">生徒ダッシュボード</p>
 
             <!-- タブ切り替え -->
-            <div class="tab-bar">
+            <button type="button" data-open-student-guide>操作ガイドを表示</button>
+            <div class="tab-bar" id="tab-bar">
                 <button class="tab-btn active" id="tab-login" onclick="switchTab('login')">ログイン</button>
                 <button class="tab-btn" id="tab-register" onclick="switchTab('register')">新規登録</button>
             </div>
@@ -242,6 +245,7 @@
 
             <!-- 新規登録フォーム（メール+名前） -->
             <div id="form-register" class="fade-in" style="display:none;">
+                <p style="font-size:.85rem; color:var(--color-text-sub); margin-bottom:1rem;">学校メール・氏名・学年クラスを入力 → 学校Gmailで6桁のコードを確認 → 登録後に招待リンクを発行</p>
                 <div class="form-group">
                     <label class="form-label" for="reg-email">学校メールアドレス</label>
                     <input class="form-input" type="email" id="reg-email" placeholder="例: b2026123@biblos.ac.jp"
@@ -282,6 +286,7 @@
                     <label class="form-label" for="input-otp">認証コード（6桁）</label>
                     <input class="form-input" type="text" id="input-otp" placeholder="123456" maxlength="6"
                         inputmode="numeric" autocomplete="one-time-code">
+                    <p class="help" style="font-size:.8rem; margin-top:.4rem;">学校Gmailの受信トレイ・迷惑メールを確認してください。コードは10分間有効です。届かない場合は宛先を確認して再送し、コードは他人に教えないでください。</p>
                 </div>
                 <p id="otp-error" class="help is-danger" style="display:none;"></p>
                 <div style="display:flex; gap:0.75rem;">
@@ -316,12 +321,14 @@
                     onclick="logout()">ログアウト</button>
             </div>
 
+            <button type="button" data-open-student-guide>操作ガイドを表示</button>
             <p class="subtitle" style="text-align:left; margin-bottom: 0.5rem;">招待リンク管理</p>
             <p id="dash-count-label" class="count-badge"></p>
 
             <div id="slots-container"></div>
 
             <div id="add-guest-section">
+                <p style="font-size:.85rem; margin-bottom:.5rem; color:var(--color-text-sub);">ゲスト名を入力してリンクを発行し、本人に共有してください。当日はゲストが入場用QRコードを提示します。</p>
                 <div class="add-guest-form">
                     <label class="form-label" for="input-guest-name">ゲストの名前を入力して招待リンクを作成</label>
                     <input class="form-input" type="text" id="input-guest-name" placeholder="例: 鈴木 花子">
@@ -375,35 +382,12 @@
             <p style="font-family:monospace; background:var(--color-bg); border-radius:var(--radius-md); padding:0.5rem 0.75rem; font-size:0.95rem; margin-bottom:0.25rem;">b2026123@biblos.ac.jp</p>
             <p style="font-size:0.78rem; color:var(--color-text-sub); margin-bottom:1rem;">先頭にアルファベット＋入学年度＋数字＋<code>@biblos.ac.jp</code> が付きます。</p>
 
-            <p style="font-size:0.85rem; font-weight:700; color:var(--color-text-sub); margin-bottom:0.35rem;">学年ごとの先頭部分（2026年度時点）</p>
-            <table style="width:100%; border-collapse:collapse; font-size:0.8rem; color:var(--color-text-sub); margin-bottom:0.5rem;">
-                <tr style="border-bottom:1px solid var(--color-border);">
-                    <th style="text-align:left; padding:0.3rem 0.4rem;">学年</th>
-                    <th style="text-align:left; padding:0.3rem 0.4rem;">入学年度</th>
-                    <th style="text-align:left; padding:0.3rem 0.4rem;">先頭部分</th>
-                </tr>
-                <tr style="border-bottom:1px solid var(--color-border);">
-                    <td style="padding:0.3rem 0.4rem;">3年生</td>
-                    <td style="padding:0.3rem 0.4rem;">2024年度入学</td>
-                    <td style="padding:0.3rem 0.4rem; font-family:monospace;">g2024...</td>
-                </tr>
-                <tr style="border-bottom:1px solid var(--color-border);">
-                    <td style="padding:0.3rem 0.4rem;">2年生</td>
-                    <td style="padding:0.3rem 0.4rem;">2025年度入学</td>
-                    <td style="padding:0.3rem 0.4rem; font-family:monospace;">r2025...</td>
-                </tr>
-                <tr>
-                    <td style="padding:0.3rem 0.4rem;">1年生</td>
-                    <td style="padding:0.3rem 0.4rem;">2026年度入学</td>
-                    <td style="padding:0.3rem 0.4rem; font-family:monospace;">b2026...</td>
-                </tr>
-            </table>
-            <p style="font-size:0.78rem; color:var(--color-text-sub); margin-bottom:1rem;">先頭のアルファベットと数字は「入学年度」を表すため、進級しても卒業まで変わりません。</p>
+            <p style="font-size:0.85rem; margin-bottom:1rem;">学校のGoogleアカウントのプロフィールから、ご自身のメールアドレスを確認してください。進級しても入学年度は変わりません。</p>
 
             <p style="font-size:0.85rem; font-weight:700; color:var(--color-text-sub); margin-bottom:0.35rem;">よくある間違い</p>
             <ul style="font-size:0.8rem; color:var(--color-text-sub); margin:0 0 1rem 1.1rem; line-height:1.6;">
                 <li>先頭の英字を忘れて数字だけになっている（例: 2026123@biblos.ac.jp）</li>
-                <li>自分の学年と違う入学年度のアルファベットを使ってしまっている（例: 2年生なのに b2026 を使ってしまう）</li>
+                <li>自分の学年と違う入学年度のアルファベットを使ってしまっている</li>
                 <li>英字・数字のタイプミス（0とO、1とlの見間違いなど）</li>
                 <li>個人のGmail（@gmail.com）を確認してしまっている ― 認証コードは学校配布のアドレス（@biblos.ac.jp）にのみ届きます</li>
             </ul>
@@ -451,22 +435,6 @@
             }
         }
 
-        // 学年 → 先頭部分（入学年度＋アルファベット）の対応（2026年度時点。年度が変わったら要更新）
-        const GRADE_ENTRY_PREFIX = { '1': 'b2026', '2': 'r2025', '3': 'g2024' };
-        let lastAutoFilledEmailPrefix = '';
-
-        document.getElementById('reg-grade-class').addEventListener('change', function () {
-            const grade = this.value.split('-')[0];
-            const prefix = GRADE_ENTRY_PREFIX[grade];
-            if (!prefix) return;
-            const emailInput = document.getElementById('reg-email');
-            // 未入力、またはこちらが自動入力した値のままなら上書きしてよい。生徒が手入力した内容は消さない。
-            if (!emailInput.value.trim() || emailInput.value === lastAutoFilledEmailPrefix) {
-                emailInput.value = prefix;
-                lastAutoFilledEmailPrefix = prefix;
-            }
-        });
-
         // ===== タブ切り替え =====
         function switchTab(tab) {
             currentTab = tab;
@@ -475,6 +443,7 @@
             document.getElementById('form-login').style.display = tab === 'login' ? 'block' : 'none';
             document.getElementById('form-register').style.display = tab === 'register' ? 'block' : 'none';
             clearErrors();
+            window.StudentGuide?.refresh(true);
         }
 
         function clearErrors() {
@@ -585,6 +554,7 @@
             document.getElementById('tab-bar') && (document.querySelector('.tab-bar').style.display = 'none');
             document.getElementById('step-otp').style.display = 'block';
             startResendCountdown();
+            window.StudentGuide?.refresh(true);
         }
 
         // ===== OTP再送（60秒のクールダウン付き） =====
@@ -694,6 +664,7 @@
                 document.getElementById('page-dashboard').style.display = 'block';
                 document.getElementById('dash-name').textContent = `${data.name} さん${data.grade_class ? ' (' + data.grade_class + ')' : ''}`;
                 renderSlots(data.slots);
+                window.StudentGuide?.refresh(true);
             } catch (e) {
                 console.error('ダッシュボード読み込みエラー:', e);
                 logout();
@@ -998,21 +969,27 @@
             switchTab(currentTab);
         }
 
+        let loadingPanel = null;
         function setLoading(on) {
-            document.getElementById('step-loading').style.display = on ? 'block' : 'none';
+            const panels = ['form-login', 'form-register', 'step-otp'];
             if (on) {
-                document.getElementById('form-login').style.display = 'none';
-                document.getElementById('form-register').style.display = 'none';
-                document.getElementById('step-otp').style.display = 'none';
-            } else {
-                if (document.getElementById('step-otp').style.display === 'none' && document.getElementById('page-dashboard').style.display === 'none') {
-                    document.getElementById('form-login').style.display = currentTab === 'login' ? 'block' : 'none';
-                    document.getElementById('form-register').style.display = currentTab === 'register' ? 'block' : 'none';
-                }
+                loadingPanel = panels.find(id => document.getElementById(id).style.display !== 'none') || null;
+                panels.forEach(id => { document.getElementById(id).style.display = 'none'; });
+                document.getElementById('tab-bar').style.display = 'none';
+            } else if (loadingPanel) {
+                const panel = loadingPanel;
+                loadingPanel = null;
+                document.getElementById(panel).style.display = 'block';
+                document.getElementById('tab-bar').style.display = panel === 'step-otp' ? 'none' : 'flex';
             }
+            document.getElementById('step-loading').style.display = on ? 'block' : 'none';
+            window.StudentGuide?.refresh();
         }
 
         function logout() {
+            window.StudentGuide?.stop();
+            loadingPanel = null;
+            document.getElementById('step-otp').style.display = 'none';
             localStorage.removeItem('student_token');
             localStorage.removeItem('student_email');
             studentToken = '';
